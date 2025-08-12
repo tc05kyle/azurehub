@@ -1,6 +1,17 @@
 # Overview
 
-This is an enterprise development platform called "DevHub" that provides seamless integration with Microsoft Office 365 services. The application is built as a full-stack web platform featuring a React frontend with TypeScript, an Express.js backend, and PostgreSQL database integration through Drizzle ORM. The platform serves as a unified hub for developers to access Office 365 APIs, manage configurations, and interact with enterprise services like Azure AD, SharePoint, and Microsoft Graph.
+DevHub is a comprehensive enterprise development platform (mydevteam.com) that serves as the main development portal with subdomain-based demo services. The platform features Office365/Azure AD integration demos, a robust developer API with IP-based access control for approved development machines, database storage, media management, and real-time webhook-driven dashboards for system status monitoring with email/SMS notifications.
+
+**Key Features Completed:**
+- Real-time system monitoring dashboard with WebSocket integration
+- Developer machine registration and approval workflow
+- Shared resource management with version control
+- Webhook endpoint management and notification system
+- Email notifications via SendGrid for system alerts
+- Object storage integration for media and asset handling
+- Interactive API testing interface with comprehensive endpoint documentation
+- Database-driven architecture with PostgreSQL and Drizzle ORM
+- IP-based access control and API key management
 
 # User Preferences
 
@@ -25,14 +36,19 @@ Preferred communication style: Simple, everyday language.
 - **Authentication**: Designed for Office 365/Azure AD integration with API key management
 
 ## Data Storage Design
-- **Primary Database**: PostgreSQL with the following core entities:
+- **Primary Database**: PostgreSQL with comprehensive entity management:
   - Users with username/password authentication
   - API Keys with IP whitelisting and activity tracking
-  - Configurations with version control and JSON storage
+  - Developer Machines with approval workflow and heartbeat monitoring
+  - Shared Resources with version control and access management
+  - System Events with severity levels and acknowledgment tracking
+  - Webhook Endpoints with event filtering and delivery tracking
+  - Notifications with multiple delivery channels (email, SMS)
   - Contact Messages for lead management
   - API Request logs for analytics and monitoring
 - **Schema Management**: Drizzle Kit for database migrations and schema evolution
 - **Connection**: Neon Database serverless PostgreSQL for cloud deployment
+- **Object Storage**: Google Cloud Storage integration for media and asset management
 
 ## Security & Access Control
 - **Rate Limiting**: Express rate limiter with 100 requests per 15-minute window

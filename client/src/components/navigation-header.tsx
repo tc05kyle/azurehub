@@ -27,9 +27,10 @@ export function NavigationHeader() {
           {/* Navigation Links */}
           <div className="hidden md:flex items-center space-x-8">
             <a href="#dashboard" className="text-github-light-text dark:text-github-dark-text hover:text-github-blue transition-colors">Dashboard</a>
+            <a href="#system-monitor" className="text-github-light-muted dark:text-github-dark-muted hover:text-github-blue transition-colors">System Monitor</a>
+            <a href="/api-tester" className="text-github-light-muted dark:text-github-dark-muted hover:text-github-blue transition-colors">API Tester</a>
             <a href="#services" className="text-github-light-muted dark:text-github-dark-muted hover:text-github-blue transition-colors">Services</a>
             <a href="#api-docs" className="text-github-light-muted dark:text-github-dark-muted hover:text-github-blue transition-colors">API Docs</a>
-            <a href="#resources" className="text-github-light-muted dark:text-github-dark-muted hover:text-github-blue transition-colors">Resources</a>
             <a href="#contact" className="text-github-light-muted dark:text-github-dark-muted hover:text-github-blue transition-colors">Contact</a>
           </div>
 
