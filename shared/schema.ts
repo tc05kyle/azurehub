@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, jsonb, boolean, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -49,6 +49,86 @@ export const contactMessages = pgTable("contact_messages", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// New tables for enhanced functionality
+export const devMachines = pgTable("dev_machines", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  ipAddress: text("ip_address").notNull(),
+  macAddress: text("mac_address"),
+  hostname: text("hostname"),
+  operatingSystem: text("operating_system"),
+  isApproved: boolean("is_approved").default(false),
+  lastSeen: timestamp("last_seen"),
+  capabilities: text("capabilities").array(),
+  apiKeyId: varchar("api_key_id").references(() => apiKeys.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const sharedResources = pgTable("shared_resources", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  type: text("type").notNull(), // 'config', 'asset', 'document', 'data'
+  path: text("path").notNull(),
+  content: jsonb("content"),
+  metadata: jsonb("metadata"),
+  version: integer("version").default(1),
+  isPublic: boolean("is_public").default(false),
+  createdBy: varchar("created_by").references(() => devMachines.id),
+  lastModifiedBy: varchar("last_modified_by").references(() => devMachines.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const resourceVersions = pgTable("resource_versions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  resourceId: varchar("resource_id").notNull().references(() => sharedResources.id),
+  version: integer("version").notNull(),
+  content: jsonb("content"),
+  metadata: jsonb("metadata"),
+  changeDescription: text("change_description"),
+  createdBy: varchar("created_by").references(() => devMachines.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const webhookEndpoints = pgTable("webhook_endpoints", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  secret: text("secret"),
+  isActive: boolean("is_active").default(true),
+  events: text("events").array(), // Array of event types to listen for
+  lastTriggered: timestamp("last_triggered"),
+  totalCalls: integer("total_calls").default(0),
+  successfulCalls: integer("successful_calls").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const systemEvents = pgTable("system_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: text("type").notNull(), // 'resource_updated', 'machine_connected', 'webhook_triggered', etc.
+  source: text("source").notNull(), // 'api', 'webhook', 'ui', 'system'
+  data: jsonb("data"),
+  severity: text("severity").default("info"), // 'info', 'warning', 'error', 'critical'
+  acknowledged: boolean("acknowledged").default(false),
+  acknowledgedBy: text("acknowledged_by"),
+  acknowledgedAt: timestamp("acknowledged_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const notifications = pgTable("notifications", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: text("type").notNull(), // 'email', 'sms', 'webhook', 'push'
+  recipient: text("recipient").notNull(),
+  subject: text("subject"),
+  message: text("message").notNull(),
+  status: text("status").default("pending"), // 'pending', 'sent', 'failed', 'delivered'
+  attempts: integer("attempts").default(0),
+  lastAttempt: timestamp("last_attempt"),
+  errorMessage: text("error_message"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -69,6 +149,42 @@ export const insertContactMessageSchema = createInsertSchema(contactMessages).om
   createdAt: true,
 });
 
+export const insertDevMachineSchema = createInsertSchema(devMachines).omit({
+  id: true,
+  createdAt: true,
+  lastSeen: true,
+});
+
+export const insertSharedResourceSchema = createInsertSchema(sharedResources).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertResourceVersionSchema = createInsertSchema(resourceVersions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWebhookEndpointSchema = createInsertSchema(webhookEndpoints).omit({
+  id: true,
+  createdAt: true,
+  lastTriggered: true,
+  totalCalls: true,
+  successfulCalls: true,
+});
+
+export const insertSystemEventSchema = createInsertSchema(systemEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  lastAttempt: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
@@ -79,3 +195,16 @@ export type InsertContactMessage = z.infer<typeof insertContactMessageSchema>;
 export type ContactMessage = typeof contactMessages.$inferSelect;
 export type InsertApiRequest = typeof apiRequests.$inferInsert;
 export type ApiRequest = typeof apiRequests.$inferSelect;
+
+export type InsertDevMachine = z.infer<typeof insertDevMachineSchema>;
+export type DevMachine = typeof devMachines.$inferSelect;
+export type InsertSharedResource = z.infer<typeof insertSharedResourceSchema>;
+export type SharedResource = typeof sharedResources.$inferSelect;
+export type InsertResourceVersion = z.infer<typeof insertResourceVersionSchema>;
+export type ResourceVersion = typeof resourceVersions.$inferSelect;
+export type InsertWebhookEndpoint = z.infer<typeof insertWebhookEndpointSchema>;
+export type WebhookEndpoint = typeof webhookEndpoints.$inferSelect;
+export type InsertSystemEvent = z.infer<typeof insertSystemEventSchema>;
+export type SystemEvent = typeof systemEvents.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { NavigationHeader } from "@/components/navigation-header";
 import { HeroSection } from "@/components/hero-section";
 import { DashboardSection } from "@/components/dashboard-section";
+import { SystemDashboard } from "@/components/system-dashboard";
 import { ServicesSection } from "@/components/services-section";
 import { APIDocumentationSection } from "@/components/api-documentation-section";
 import { ContactSection } from "@/components/contact-section";
@@ -58,6 +59,19 @@ export default function Home() {
       <main>
         <HeroSection />
         <DashboardSection />
+        <section id="system-monitor" className="py-20 bg-gray-50 dark:bg-gray-900">
+          <div className="container mx-auto px-4">
+            <div className="text-center mb-12">
+              <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+                System Monitor
+              </h2>
+              <p className="text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
+                Real-time monitoring of developer machines, webhook endpoints, and system events
+              </p>
+            </div>
+            <SystemDashboard />
+          </div>
+        </section>
         <ServicesSection />
         <APIDocumentationSection />
         <ContactSection />
