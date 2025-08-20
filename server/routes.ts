@@ -16,6 +16,7 @@ import {
   type ApiRequest
 } from "@shared/schema";
 import { randomBytes } from "crypto";
+import azureRoutes from "./routes/azure";
 
 // Rate limiting middleware
 const apiLimiter = rateLimit({
@@ -456,29 +457,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Demo endpoints for O365 integration (placeholders)
-  app.get("/api/users", apiLimiter, checkIPWhitelist, async (req, res) => {
-    res.json({
-      users: [
-        { id: "1", name: "John Doe", email: "john@company.com", department: "IT" },
-        { id: "2", name: "Jane Smith", email: "jane@company.com", department: "HR" }
-      ],
-      total: 1247,
-      active: 892
-    });
-  });
-
-  app.get("/api/sharepoint/sites", apiLimiter, checkIPWhitelist, async (req, res) => {
-    res.json({
-      sites: [
-        { id: "1", name: "Team Site", url: "https://company.sharepoint.com/sites/team", active: true },
-        { id: "2", name: "Project Alpha", url: "https://company.sharepoint.com/sites/alpha", active: true }
-      ],
-      total: 156,
-      active: 134,
-      storageUsed: "847 GB"
-    });
-  });
+  // Azure/Office 365 integration routes
+  app.use("/api/azure", azureRoutes);
 
   const httpServer = createServer(app);
 
