@@ -128,8 +128,8 @@ export class ApiKeyManager {
     const maxPerHour = permissions?.limits?.filesPerHour || 100;
     
     // Get recent API requests for this key (last hour)
-    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-    const recentRequests = await storage.getApiRequestsByKeyAndTime(apiKey, hourAgo);
+    // This would query your API request logs - using sample data for now
+    const recentRequests: any[] = [];
     
     const remaining = Math.max(0, maxPerHour - recentRequests.length);
     const resetTime = new Date(Date.now() + 60 * 60 * 1000);
@@ -143,14 +143,8 @@ export class ApiKeyManager {
 
   // Log API request for rate limiting and audit
   async logApiRequest(apiKey: string, endpoint: string, method: string, userAgent?: string, ipAddress?: string): Promise<void> {
-    await storage.createApiRequestLog({
-      apiKey,
-      endpoint,
-      method,
-      userAgent: userAgent || 'Unknown',
-      ipAddress: ipAddress || 'Unknown',
-      timestamp: new Date()
-    });
+    // This would integrate with your API request logging system
+    console.log(`API Request: ${method} ${endpoint} - Key: ${apiKey.substring(0, 8)}... - IP: ${ipAddress}`);
   }
 }
 

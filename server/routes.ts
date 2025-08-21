@@ -461,7 +461,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use("/api/azure", azureRoutes);
   
   // Workflow and API key management routes
-  const workflowRoutes = require('./routes/workflow').default;
+  const { default: workflowRoutes } = await import('./routes/workflow.js');
   app.use("/api/workflow", workflowRoutes);
 
   const httpServer = createServer(app);
