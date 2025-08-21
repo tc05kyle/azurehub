@@ -1,0 +1,90 @@
+{
+  "AppName": "DevHub Platform",
+  "RedirectUri": "https://your-app.replit.app/auth/callback",
+  "Description": "DevHub Platform - Comprehensive enterprise development platform with Office 365 integration, SharePoint sync, and Copilot Studio integration",
+  "SharePointSync": true,
+  "CopilotIntegration": true,
+  "APIKeyGeneration": true,
+  "SubdomainSupport": true,
+  "AutoApproval": false,
+  "Environment": "production",
+  "Features": {
+    "RealTimeMonitoring": true,
+    "WebhookNotifications": true,
+    "FileProcessing": true,
+    "AutoPublishing": true,
+    "IPWhitelisting": true,
+    "RateLimiting": true
+  },
+  "SharePointSites": [
+    {
+      "name": "DevHub Projects",
+      "urlPattern": "*/sites/devhub",
+      "syncEnabled": true,
+      "targetSubdomain": "projects",
+      "filters": {
+        "fileTypes": ["tsx", "ts", "js", "py", "sql", "md"],
+        "excludePatterns": ["node_modules", ".git", "temp", "build"],
+        "maxFileSize": 50
+      }
+    },
+    {
+      "name": "Documentation Hub",
+      "urlPattern": "*/sites/docs",
+      "syncEnabled": true,
+      "targetSubdomain": "docs",
+      "filters": {
+        "fileTypes": ["md", "txt", "docx", "pdf"],
+        "excludePatterns": ["archive", "temp"],
+        "maxFileSize": 25
+      }
+    }
+  ],
+  "APIKeyProfiles": {
+    "ServiceAccount": {
+      "permissions": {
+        "sync": true,
+        "filter": true,
+        "validate": true,
+        "move": true,
+        "push": true,
+        "publish": true,
+        "subdomains": ["*"],
+        "maxFilesPerHour": 10000,
+        "maxFileSize": 100
+      }
+    },
+    "Development": {
+      "permissions": {
+        "sync": true,
+        "filter": true,
+        "validate": true,
+        "move": true,
+        "push": false,
+        "publish": false,
+        "subdomains": ["dev", "test", "staging"],
+        "maxFilesPerHour": 1000,
+        "maxFileSize": 50
+      }
+    },
+    "Production": {
+      "permissions": {
+        "sync": false,
+        "filter": false,
+        "validate": true,
+        "move": false,
+        "push": true,
+        "publish": true,
+        "subdomains": ["prod", "api", "app"],
+        "maxFilesPerHour": 500,
+        "maxFileSize": 100
+      }
+    }
+  },
+  "CopilotStudio": {
+    "analysisTypes": ["complexity", "maintainability", "businessValue", "compliance"],
+    "batchSize": 10,
+    "timeout": 30000,
+    "retryAttempts": 3
+  }
+}
