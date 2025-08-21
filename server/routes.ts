@@ -459,6 +459,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Azure/Office 365 integration routes
   app.use("/api/azure", azureRoutes);
+  
+  // Workflow and API key management routes
+  const workflowRoutes = require('./routes/workflow').default;
+  app.use("/api/workflow", workflowRoutes);
 
   const httpServer = createServer(app);
 
