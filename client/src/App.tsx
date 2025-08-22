@@ -1,4 +1,5 @@
 import { Switch, Route } from "wouter";
+import { lazy } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -8,11 +9,14 @@ import Home from "@/pages/home";
 import ApiTester from "@/pages/api-tester";
 import NotFound from "@/pages/not-found";
 
+const SSOAdmin = lazy(() => import("@/pages/sso-admin"));
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/api-tester" component={ApiTester} />
+      <Route path="/sso-admin" component={SSOAdmin} />
       <Route component={NotFound} />
     </Switch>
   );

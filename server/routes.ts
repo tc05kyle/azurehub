@@ -463,6 +463,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Workflow and API key management routes
   const { default: workflowRoutes } = await import('./routes/workflow.js');
   app.use("/api/workflow", workflowRoutes);
+  
+  // SSO and access management routes
+  const { default: ssoRoutes } = await import('./routes/sso.js');
+  app.use("/api/sso", ssoRoutes);
 
   const httpServer = createServer(app);
 
