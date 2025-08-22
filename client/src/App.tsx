@@ -10,6 +10,7 @@ import ApiTester from "@/pages/api-tester";
 import NotFound from "@/pages/not-found";
 
 const SSOAdmin = lazy(() => import("@/pages/sso-admin"));
+const CopilotStudio = lazy(() => import("@/pages/copilot-studio"));
 
 function Router() {
   return (
@@ -17,6 +18,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/api-tester" component={ApiTester} />
       <Route path="/sso-admin" component={SSOAdmin} />
+      <Route path="/copilot-studio" component={CopilotStudio} />
       <Route component={NotFound} />
     </Switch>
   );
