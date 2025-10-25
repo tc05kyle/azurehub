@@ -124,7 +124,7 @@ export class CopilotStudioIntegration {
   // Batch analyze multiple files
   async analyzeFiles(requests: CopilotAnalysisRequest[]): Promise<CopilotAnalysisResponse[]> {
     if (!this.isConfigured()) {
-      return requests.map(req => this.generateFallbackAnalysis(req));
+      return requests.map(req => this.generateEnhancedFallbackAnalysis(req));
     }
 
     try {
@@ -155,7 +155,7 @@ export class CopilotStudioIntegration {
       return await response.json();
     } catch (error) {
       console.error('Batch analysis error:', error);
-      return requests.map(req => this.generateFallbackAnalysis(req));
+      return requests.map(req => this.generateEnhancedFallbackAnalysis(req));
     }
   }
 

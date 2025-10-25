@@ -20,7 +20,13 @@ import {
   type SystemEvent,
   type InsertSystemEvent,
   type Notification,
-  type InsertNotification
+  type InsertNotification,
+  type AppRegistration,
+  type InsertAppRegistration,
+  type UserAppAccess,
+  type InsertUserAppAccess,
+  type SsoSession,
+  type InsertSsoSession
 } from "@shared/schema";
 import { db } from "./db";
 import { 
@@ -34,7 +40,10 @@ import {
   resourceVersions,
   webhookEndpoints,
   systemEvents,
-  notifications
+  notifications,
+  appRegistrations,
+  userAppAccess,
+  ssoSessions
 } from "@shared/schema";
 import { eq, desc, and, sql, count } from "drizzle-orm";
 
@@ -110,6 +119,28 @@ export interface IStorage {
   createNotification(notification: InsertNotification): Promise<Notification>;
   getPendingNotifications(): Promise<Notification[]>;
   updateNotificationStatus(id: string, status: string, errorMessage?: string): Promise<void>;
+  
+  // SSO Management
+  createAppRegistration(app: InsertAppRegistration): Promise<AppRegistration>;
+  getAppRegistration(id: string): Promise<AppRegistration | undefined>;
+  getAppRegistrations(): Promise<AppRegistration[]>;
+  updateAppRegistration(id: string, updates: Partial<AppRegistration>): Promise<AppRegistration | undefined>;
+  deleteAppRegistration(id: string): Promise<boolean>;
+  
+  createUserAppAccess(access: InsertUserAppAccess): Promise<UserAppAccess>;
+  getUserAppAccess(userId: string, appId: string): Promise<UserAppAccess | undefined>;
+  getUserAppAccessList(userId: string): Promise<UserAppAccess[]>;
+  getAppUserAccessList(appId: string): Promise<UserAppAccess[]>;
+  getAllUserAppAccess(): Promise<UserAppAccess[]>;
+  updateUserAppAccess(userId: string, appId: string, updates: Partial<UserAppAccess>): Promise<UserAppAccess | undefined>;
+  deleteUserAppAccess(userId: string, appId: string): Promise<boolean>;
+  
+  createSsoSession(session: InsertSsoSession): Promise<SsoSession>;
+  getSsoSession(sessionId: string): Promise<SsoSession | undefined>;
+  getUserSessions(userId: string): Promise<SsoSession[]>;
+  updateSsoSession(sessionId: string, updates: Partial<SsoSession>): Promise<SsoSession | undefined>;
+  deleteSsoSession(sessionId: string): Promise<boolean>;
+  deleteExpiredSessions(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -415,6 +446,123 @@ export class DatabaseStorage implements IStorage {
         attempts: sql`${notifications.attempts} + 1`,
       })
       .where(eq(notifications.id, id));
+  }
+
+  // SSO Management
+  async createAppRegistration(insertApp: InsertAppRegistration): Promise<AppRegistration> {
+    const [app] = await db.insert(appRegistrations).values(insertApp).returning();
+    return app;
+  }
+
+  async getAppRegistration(id: string): Promise<AppRegistration | undefined> {
+    const [app] = await db.select().from(appRegistrations).where(eq(appRegistrations.id, id));
+    return app || undefined;
+  }
+
+  async getAppRegistrations(): Promise<AppRegistration[]> {
+    return await db.select().from(appRegistrations).orderBy(desc(appRegistrations.createdAt));
+  }
+
+  async updateAppRegistration(id: string, updates: Partial<AppRegistration>): Promise<AppRegistration | undefined> {
+    const [app] = await db.update(appRegistrations)
+      .set(updates)
+      .where(eq(appRegistrations.id, id))
+      .returning();
+    return app || undefined;
+  }
+
+  async deleteAppRegistration(id: string): Promise<boolean> {
+    const result = await db.delete(appRegistrations).where(eq(appRegistrations.id, id));
+    return result.rowCount > 0;
+  }
+
+  async createUserAppAccess(insertAccess: InsertUserAppAccess): Promise<UserAppAccess> {
+    const [access] = await db.insert(userAppAccess).values(insertAccess).returning();
+    return access;
+  }
+
+  async getUserAppAccess(userId: string, appId: string): Promise<UserAppAccess | undefined> {
+    const [access] = await db.select().from(userAppAccess)
+      .where(and(
+        eq(userAppAccess.userId, userId),
+        eq(userAppAccess.appId, appId)
+      ));
+    return access || undefined;
+  }
+
+  async getUserAppAccessList(userId: string): Promise<UserAppAccess[]> {
+    return await db.select().from(userAppAccess)
+      .where(eq(userAppAccess.userId, userId))
+      .orderBy(desc(userAppAccess.grantedAt));
+  }
+
+  async getAppUserAccessList(appId: string): Promise<UserAppAccess[]> {
+    return await db.select().from(userAppAccess)
+      .where(eq(userAppAccess.appId, appId))
+      .orderBy(desc(userAppAccess.grantedAt));
+  }
+
+  async getAllUserAppAccess(): Promise<UserAppAccess[]> {
+    return await db.select().from(userAppAccess).orderBy(desc(userAppAccess.grantedAt));
+  }
+
+  async updateUserAppAccess(userId: string, appId: string, updates: Partial<UserAppAccess>): Promise<UserAppAccess | undefined> {
+    const [access] = await db.update(userAppAccess)
+      .set(updates)
+      .where(and(
+        eq(userAppAccess.userId, userId),
+        eq(userAppAccess.appId, appId)
+      ))
+      .returning();
+    return access || undefined;
+  }
+
+  async deleteUserAppAccess(userId: string, appId: string): Promise<boolean> {
+    const result = await db.delete(userAppAccess)
+      .where(and(
+        eq(userAppAccess.userId, userId),
+        eq(userAppAccess.appId, appId)
+      ));
+    return result.rowCount > 0;
+  }
+
+  async createSsoSession(insertSession: InsertSsoSession): Promise<SsoSession> {
+    const [session] = await db.insert(ssoSessions).values(insertSession).returning();
+    return session;
+  }
+
+  async getSsoSession(sessionId: string): Promise<SsoSession | undefined> {
+    const [session] = await db.select().from(ssoSessions)
+      .where(eq(ssoSessions.sessionId, sessionId));
+    return session || undefined;
+  }
+
+  async getUserSessions(userId: string): Promise<SsoSession[]> {
+    return await db.select().from(ssoSessions)
+      .where(and(
+        eq(ssoSessions.userId, userId),
+        sql`${ssoSessions.expiresAt} > NOW()`
+      ))
+      .orderBy(desc(ssoSessions.lastActivity));
+  }
+
+  async updateSsoSession(sessionId: string, updates: Partial<SsoSession>): Promise<SsoSession | undefined> {
+    const [session] = await db.update(ssoSessions)
+      .set(updates)
+      .where(eq(ssoSessions.sessionId, sessionId))
+      .returning();
+    return session || undefined;
+  }
+
+  async deleteSsoSession(sessionId: string): Promise<boolean> {
+    const result = await db.delete(ssoSessions)
+      .where(eq(ssoSessions.sessionId, sessionId));
+    return result.rowCount > 0;
+  }
+
+  async deleteExpiredSessions(): Promise<void> {
+    await db.delete(ssoSessions)
+      .where(sql`${ssoSessions.expiresAt} <= NOW()`);
   }
 }
 

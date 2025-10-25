@@ -129,6 +129,49 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const appRegistrations = pgTable("app_registrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  domain: text("domain").notNull(),
+  clientId: text("client_id"),
+  redirectUri: text("redirect_uri"),
+  isActive: boolean("is_active").default(true),
+  description: text("description"),
+  logoUrl: text("logo_url"),
+  category: text("category").notNull(), // 'development', 'staging', 'production', 'internal', 'external'
+  permissions: text("permissions").array(),
+  createdAt: timestamp("created_at").defaultNow(),
+  lastAccessed: timestamp("last_accessed"),
+});
+
+export const userAppAccess = pgTable("user_app_access", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: text("user_id").notNull(),
+  userEmail: text("user_email").notNull(),
+  userName: text("user_name").notNull(),
+  appId: varchar("app_id").notNull().references(() => appRegistrations.id),
+  accessLevel: text("access_level").notNull(), // 'read', 'write', 'admin', 'owner'
+  grantedBy: text("granted_by").notNull(),
+  grantedAt: timestamp("granted_at").defaultNow(),
+  lastUsed: timestamp("last_used"),
+  expiresAt: timestamp("expires_at"),
+});
+
+export const ssoSessions = pgTable("sso_sessions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sessionId: text("session_id").notNull().unique(),
+  userId: text("user_id").notNull(),
+  userEmail: text("user_email").notNull(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  activeApps: text("active_apps").array(),
+  lastActivity: timestamp("last_activity").defaultNow(),
+  ipAddress: text("ip_address").notNull(),
+  userAgent: text("user_agent").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const insertUserSchema = createInsertSchema(users).pick({
   username: true,
   password: true,
@@ -185,6 +228,23 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
   lastAttempt: true,
 });
 
+export const insertAppRegistrationSchema = createInsertSchema(appRegistrations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserAppAccessSchema = createInsertSchema(userAppAccess).omit({
+  id: true,
+  grantedAt: true,
+  lastUsed: true,
+});
+
+export const insertSsoSessionSchema = createInsertSchema(ssoSessions).omit({
+  id: true,
+  createdAt: true,
+  lastActivity: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
@@ -208,3 +268,10 @@ export type InsertSystemEvent = z.infer<typeof insertSystemEventSchema>;
 export type SystemEvent = typeof systemEvents.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+
+export type InsertAppRegistration = z.infer<typeof insertAppRegistrationSchema>;
+export type AppRegistration = typeof appRegistrations.$inferSelect;
+export type InsertUserAppAccess = z.infer<typeof insertUserAppAccessSchema>;
+export type UserAppAccess = typeof userAppAccess.$inferSelect;
+export type InsertSsoSession = z.infer<typeof insertSsoSessionSchema>;
+export type SsoSession = typeof ssoSessions.$inferSelect;

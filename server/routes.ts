@@ -25,10 +25,28 @@ const apiLimiter = rateLimit({
   message: { error: "Too many requests, please try again later" },
 });
 
+// Normalize IP address to handle IPv6-mapped IPv4 addresses
+const normalizeIP = (ip: string): string => {
+  if (!ip) return '';
+  
+  // Convert IPv6-mapped IPv4 addresses (::ffff:192.168.1.1) to IPv4 (192.168.1.1)
+  if (ip.startsWith('::ffff:')) {
+    return ip.substring(7);
+  }
+  
+  // Handle IPv4-compatible IPv6 addresses (::192.168.1.1)
+  if (ip.startsWith('::') && !ip.startsWith('::1') && ip.includes('.')) {
+    return ip.substring(2);
+  }
+  
+  return ip;
+};
+
 // IP whitelist middleware
 const checkIPWhitelist = async (req: any, res: any, next: any) => {
   const apiKey = req.headers['x-api-key'];
-  const clientIP = req.ip || req.connection.remoteAddress;
+  const rawClientIP = req.ip || req.connection.remoteAddress || '';
+  const clientIP = normalizeIP(rawClientIP);
   
   if (!apiKey) {
     return res.status(401).json({ error: "API key required" });
@@ -40,8 +58,13 @@ const checkIPWhitelist = async (req: any, res: any, next: any) => {
   }
   
   if (keyData.ipWhitelist && keyData.ipWhitelist.length > 0) {
-    if (!keyData.ipWhitelist.includes(clientIP)) {
-      return res.status(403).json({ error: "IP address not whitelisted" });
+    // Normalize all whitelist IPs for comparison
+    const normalizedWhitelist = keyData.ipWhitelist.map(normalizeIP);
+    
+    if (!normalizedWhitelist.includes(clientIP)) {
+      return res.status(403).json({ 
+        error: "IP address not whitelisted"
+      });
     }
   }
   
@@ -91,6 +114,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json({ success: true, id: message.id });
     } catch (error) {
       res.status(400).json({ error: "Invalid contact form data" });
+    }
+  });
+
+  // Bootstrap endpoint - only works when no API keys exist
+  app.post("/api/bootstrap/initial-key", async (req, res) => {
+    try {
+      const existingKeys = await storage.getApiKeys();
+      
+      // Only allow bootstrap if no keys exist
+      if (existingKeys.length > 0) {
+        return res.status(403).json({ 
+          error: "Bootstrap not allowed - API keys already exist. Use /api/keys with valid API key." 
+        });
+      }
+      
+      // Generate a secure random API key
+      const key = randomBytes(32).toString('hex');
+      
+      const bootstrapKey = await storage.createApiKey({
+        name: "Bootstrap API Key",
+        key,
+        ipWhitelist: [], // No IP restrictions for bootstrap key
+        isActive: true,
+      });
+      
+      res.status(201).json({ 
+        message: "Bootstrap API key created successfully. Save this key securely - it won't be shown again.",
+        apiKey: bootstrapKey 
+      });
+    } catch (error) {
+      console.error("Bootstrap error:", error);
+      res.status(500).json({ error: "Failed to create bootstrap API key" });
     }
   });
 
@@ -460,13 +515,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Azure/Office 365 integration routes
   app.use("/api/azure", azureRoutes);
   
-  // Workflow and API key management routes
+  // Workflow and API key management routes (protected with IP whitelist)
   const { default: workflowRoutes } = await import('./routes/workflow.js');
-  app.use("/api/workflow", workflowRoutes);
+  app.use("/api/workflow", checkIPWhitelist, workflowRoutes);
   
-  // SSO and access management routes
+  // SSO and access management routes (protected with IP whitelist)
   const { default: ssoRoutes } = await import('./routes/sso.js');
-  app.use("/api/sso", ssoRoutes);
+  app.use("/api/sso", checkIPWhitelist, ssoRoutes);
 
   const httpServer = createServer(app);
 

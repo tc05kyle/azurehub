@@ -1,144 +1,96 @@
 import { azureAuth } from "../auth/azureAuth";
 import { storage } from "../storage";
-
-export interface AppRegistration {
-  id: string;
-  name: string;
-  domain: string;
-  clientId: string;
-  redirectUri: string;
-  isActive: boolean;
-  description?: string;
-  logoUrl?: string;
-  category: 'development' | 'staging' | 'production' | 'internal' | 'external';
-  permissions: string[];
-  createdAt: Date;
-  lastAccessed?: Date;
-}
-
-export interface UserAppAccess {
-  userId: string;
-  userEmail: string;
-  userName: string;
-  appId: string;
-  appName: string;
-  domain: string;
-  hasAccess: boolean;
-  accessLevel: 'read' | 'write' | 'admin' | 'owner';
-  grantedBy: string;
-  grantedAt: Date;
-  lastUsed?: Date;
-  expiresAt?: Date;
-}
-
-export interface SSOSession {
-  sessionId: string;
-  userId: string;
-  userEmail: string;
-  accessToken: string;
-  refreshToken: string;
-  expiresAt: Date;
-  activeApps: string[];
-  lastActivity: Date;
-  ipAddress: string;
-  userAgent: string;
-}
+import { nanoid } from "nanoid";
+import type { AppRegistration, UserAppAccess, SsoSession } from "@shared/schema";
 
 export class SSOManager {
   // App Registration Management
-  async registerApp(appData: Omit<AppRegistration, 'id' | 'createdAt'>): Promise<AppRegistration> {
-    const app: AppRegistration = {
+  async registerApp(appData: {
+    name: string;
+    domain: string;
+    clientId?: string;
+    redirectUri?: string;
+    isActive?: boolean;
+    description?: string;
+    logoUrl?: string;
+    category: 'development' | 'staging' | 'production' | 'internal' | 'external';
+    permissions?: string[];
+  }): Promise<AppRegistration> {
+    const app = await storage.createAppRegistration({
       ...appData,
-      id: `app_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date()
-    };
-
-    // Store in database (would integrate with your storage system)
-    console.log('Registering app in SSO system:', app.name, app.domain);
+      permissions: appData.permissions || [],
+    });
     
     return app;
   }
 
   async getRegisteredApps(): Promise<AppRegistration[]> {
-    // This would fetch from your database
-    // Returning sample data for now
-    return [
-      {
-        id: 'app_devhub_main',
-        name: 'DevHub Platform',
-        domain: 'devhub.com',
-        clientId: process.env.AZURE_CLIENT_ID || '',
-        redirectUri: 'https://devhub.com/auth/callback',
-        isActive: true,
-        description: 'Main development platform',
-        category: 'production',
-        permissions: ['user.read', 'sites.read'],
-        createdAt: new Date('2024-01-01')
-      },
-      {
-        id: 'app_devhub_api',
-        name: 'DevHub API',
-        domain: 'api.devhub.com',
-        clientId: process.env.AZURE_CLIENT_ID || '',
-        redirectUri: 'https://api.devhub.com/auth/callback',
-        isActive: true,
-        description: 'API services platform',
-        category: 'production',
-        permissions: ['user.read', 'directory.read'],
-        createdAt: new Date('2024-01-01')
-      },
-      {
-        id: 'app_devhub_dev',
-        name: 'DevHub Development',
-        domain: 'dev.devhub.com',
-        clientId: process.env.AZURE_CLIENT_ID || '',
-        redirectUri: 'https://dev.devhub.com/auth/callback',
-        isActive: true,
-        description: 'Development environment',
-        category: 'development',
-        permissions: ['user.read'],
-        createdAt: new Date('2024-01-01')
-      }
-    ];
+    return await storage.getAppRegistrations();
   }
 
   // User Access Management
   async grantUserAccess(
     userId: string, 
     appId: string, 
-    accessLevel: UserAppAccess['accessLevel'],
+    accessLevel: 'read' | 'write' | 'admin' | 'owner',
     grantedBy: string,
     expiresAt?: Date
   ): Promise<boolean> {
     try {
-      // Get user and app details
-      const users = await azureAuth.getUsers();
-      const user = users.find(u => u.id === userId);
-      const apps = await this.getRegisteredApps();
-      const app = apps.find(a => a.id === appId);
-
-      if (!user || !app) {
-        throw new Error('User or app not found');
+      // Check if app exists
+      const app = await storage.getAppRegistration(appId);
+      if (!app) {
+        throw new Error('App not found');
       }
 
-      const access: UserAppAccess = {
-        userId,
-        userEmail: user.mail || user.userPrincipalName || '',
-        userName: user.displayName || '',
-        appId,
-        appName: app.name,
-        domain: app.domain,
-        hasAccess: true,
-        accessLevel,
-        grantedBy,
-        grantedAt: new Date(),
-        expiresAt
-      };
-
-      // Store access record (would integrate with your storage system)
-      console.log('Granted access:', access);
+      // Get user details from Azure
+      let userEmail = '';
+      let userName = '';
       
-      // If using Azure AD groups, could add user to app-specific group
+      if (azureAuth.isConfigured()) {
+        try {
+          const users = await azureAuth.getUsers();
+          const user = users.find(u => u.id === userId);
+          if (user) {
+            userEmail = user.mail || user.userPrincipalName || '';
+            userName = user.displayName || '';
+          }
+        } catch (error) {
+          console.warn('Failed to fetch user from Azure, using placeholder:', error);
+        }
+      }
+
+      // If Azure not configured or user not found, use placeholders
+      if (!userEmail) {
+        userEmail = `user-${userId}@placeholder.com`;
+        userName = `User ${userId}`;
+      }
+
+      // Check if access already exists
+      const existingAccess = await storage.getUserAppAccess(userId, appId);
+      
+      if (existingAccess) {
+        // Update existing access
+        await storage.updateUserAppAccess(userId, appId, {
+          accessLevel,
+          grantedBy,
+          grantedAt: new Date(),
+          expiresAt,
+        });
+      } else {
+        // Create new access
+        await storage.createUserAppAccess({
+          userId,
+          userEmail,
+          userName,
+          appId,
+          accessLevel,
+          grantedBy,
+          expiresAt,
+        });
+      }
+      
+      // Sync to Azure AD groups if configured
       await this.syncUserToAzureGroup(userId, appId, 'add');
 
       return true;
@@ -151,7 +103,11 @@ export class SSOManager {
   async revokeUserAccess(userId: string, appId: string): Promise<boolean> {
     try {
       // Remove access record
-      console.log(`Revoking access for user ${userId} from app ${appId}`);
+      const deleted = await storage.deleteUserAppAccess(userId, appId);
+      
+      if (!deleted) {
+        return false;
+      }
       
       // Remove from Azure AD group if applicable
       await this.syncUserToAzureGroup(userId, appId, 'remove');
@@ -168,23 +124,7 @@ export class SSOManager {
 
   async getUserApps(userId: string): Promise<UserAppAccess[]> {
     try {
-      // This would query your database for user's app access
-      // For now, returning sample data
-      const apps = await this.getRegisteredApps();
-      
-      return apps.map(app => ({
-        userId,
-        userEmail: 'user@company.com',
-        userName: 'User Name',
-        appId: app.id,
-        appName: app.name,
-        domain: app.domain,
-        hasAccess: true,
-        accessLevel: 'read' as const,
-        grantedBy: 'admin',
-        grantedAt: new Date(),
-        lastUsed: Math.random() > 0.5 ? new Date() : undefined
-      }));
+      return await storage.getUserAppAccessList(userId);
     } catch (error) {
       console.error('Failed to get user apps:', error);
       return [];
@@ -193,23 +133,7 @@ export class SSOManager {
 
   async getAppUsers(appId: string): Promise<UserAppAccess[]> {
     try {
-      // Get all users who have access to specific app
-      // This would query your access database
-      const users = await azureAuth.getUsers();
-      
-      return users.slice(0, 5).map(user => ({
-        userId: user.id || '',
-        userEmail: user.mail || user.userPrincipalName || '',
-        userName: user.displayName || '',
-        appId,
-        appName: 'App Name',
-        domain: 'app.domain.com',
-        hasAccess: true,
-        accessLevel: 'read' as const,
-        grantedBy: 'admin',
-        grantedAt: new Date(),
-        lastUsed: Math.random() > 0.5 ? new Date() : undefined
-      }));
+      return await storage.getAppUserAccessList(appId);
     } catch (error) {
       console.error('Failed to get app users:', error);
       return [];
@@ -223,61 +147,112 @@ export class SSOManager {
     refreshToken: string,
     ipAddress: string,
     userAgent: string
-  ): Promise<SSOSession> {
-    const session: SSOSession = {
-      sessionId: `sso_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+  ): Promise<SsoSession> {
+    const sessionId = `sso_${nanoid()}`;
+    
+    // Get user email
+    let userEmail = '';
+    if (azureAuth.isConfigured()) {
+      try {
+        const users = await azureAuth.getUsers();
+        const user = users.find(u => u.id === userId);
+        if (user) {
+          userEmail = user.mail || user.userPrincipalName || '';
+        }
+      } catch (error) {
+        console.warn('Failed to fetch user email:', error);
+      }
+    }
+    
+    if (!userEmail) {
+      userEmail = `user-${userId}@placeholder.com`;
+    }
+
+    const session = await storage.createSsoSession({
+      sessionId,
       userId,
-      userEmail: '', // Would be populated from user data
+      userEmail,
       accessToken,
       refreshToken,
       expiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000), // 8 hours
       activeApps: [],
-      lastActivity: new Date(),
       ipAddress,
-      userAgent
-    };
-
-    // Store session (would use Redis or database)
-    console.log('Created SSO session:', session.sessionId);
+      userAgent,
+    });
     
     return session;
   }
 
-  async validateSSOSession(sessionId: string): Promise<SSOSession | null> {
-    // This would validate session from your session store
-    // For now, returning null (session not found)
-    return null;
+  async validateSSOSession(sessionId: string): Promise<SsoSession | null> {
+    try {
+      const session = await storage.getSsoSession(sessionId);
+      
+      if (!session) {
+        return null;
+      }
+      
+      // Check if expired
+      if (session.expiresAt < new Date()) {
+        await storage.deleteSsoSession(sessionId);
+        return null;
+      }
+      
+      // Update last activity
+      await storage.updateSsoSession(sessionId, {
+        lastActivity: new Date(),
+      });
+      
+      return session;
+    } catch (error) {
+      console.error('Session validation error:', error);
+      return null;
+    }
   }
 
   async invalidateUserAppSessions(userId: string, appId: string): Promise<void> {
-    // Remove app from all active sessions for user
-    console.log(`Invalidating sessions for user ${userId} in app ${appId}`);
+    try {
+      const sessions = await storage.getUserSessions(userId);
+      
+      for (const session of sessions) {
+        if (session.activeApps?.includes(appId)) {
+          // Remove app from active apps
+          const updatedApps = session.activeApps.filter(id => id !== appId);
+          await storage.updateSsoSession(session.sessionId, {
+            activeApps: updatedApps,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Failed to invalidate sessions:', error);
+    }
   }
 
-  async getUserActiveSessions(userId: string): Promise<SSOSession[]> {
-    // Get all active sessions for user
-    return [];
+  async getUserActiveSessions(userId: string): Promise<SsoSession[]> {
+    try {
+      return await storage.getUserSessions(userId);
+    } catch (error) {
+      console.error('Failed to get user sessions:', error);
+      return [];
+    }
   }
 
   // Azure Group Synchronization
   private async syncUserToAzureGroup(userId: string, appId: string, action: 'add' | 'remove'): Promise<void> {
     try {
       if (!azureAuth.isConfigured()) {
-        console.log('Azure auth not configured, skipping group sync');
         return;
       }
 
       // Azure groups could be used to manage app access
       // Group naming convention: DevHub-{AppName}-Users
-      const groupName = `DevHub-${appId}-Users`;
+      const app = await storage.getAppRegistration(appId);
+      if (!app) return;
       
-      if (action === 'add') {
-        // Add user to group (would use Microsoft Graph API)
-        console.log(`Adding user ${userId} to group ${groupName}`);
-      } else {
-        // Remove user from group
-        console.log(`Removing user ${userId} from group ${groupName}`);
-      }
+      const groupName = `DevHub-${app.name}-Users`;
+      
+      // This would use Microsoft Graph API to add/remove user from group
+      // For now, just logging the action
+      console.log(`${action === 'add' ? 'Adding' : 'Removing'} user ${userId} ${action === 'add' ? 'to' : 'from'} group ${groupName}`);
     } catch (error) {
       console.error('Group sync failed:', error);
     }
@@ -293,22 +268,41 @@ export class SSOManager {
       appId: string;
       appName: string;
       userCount: number;
-      lastAccessed: Date;
+      lastAccessed: Date | null;
     }>;
   }> {
-    const apps = await this.getRegisteredApps();
+    const apps = await storage.getAppRegistrations();
+    const allAccess = await storage.getAllUserAppAccess();
+    
+    // Get unique users
+    const uniqueUsers = new Set(allAccess.map(a => a.userId));
+    
+    // Calculate app usage stats
+    const appUsageStats = apps.map(app => {
+      const appAccess = allAccess.filter(a => a.appId === app.id);
+      const lastUsed = appAccess.reduce((latest, access) => {
+        if (!access.lastUsed) return latest;
+        if (!latest) return access.lastUsed;
+        return access.lastUsed > latest ? access.lastUsed : latest;
+      }, null as Date | null);
+      
+      return {
+        appId: app.id,
+        appName: app.name,
+        userCount: appAccess.length,
+        lastAccessed: lastUsed || app.lastAccessed || app.createdAt,
+      };
+    });
+    
+    // Get recent access (last 10)
+    const recentAccess = allAccess.slice(0, 10);
     
     return {
       totalApps: apps.length,
-      activeUsers: 15, // Would come from actual data
-      activeSessions: 8, // Would come from actual data
-      recentAccess: [], // Would come from actual data
-      appUsageStats: apps.map(app => ({
-        appId: app.id,
-        appName: app.name,
-        userCount: Math.floor(Math.random() * 20) + 5,
-        lastAccessed: new Date()
-      }))
+      activeUsers: uniqueUsers.size,
+      activeSessions: 0, // Would count active sessions
+      recentAccess,
+      appUsageStats,
     };
   }
 
@@ -320,24 +314,24 @@ export class SSOManager {
     details: string;
     performedBy?: string;
   }>> {
-    // Return audit log for user's access history
-    return [
-      {
-        action: 'granted',
-        appId: 'app_devhub_main',
-        appName: 'DevHub Platform',
-        timestamp: new Date(),
-        details: 'Access granted with read permissions',
-        performedBy: 'admin'
-      }
-    ];
+    // Get user's access records
+    const userAccess = await storage.getUserAppAccessList(userId);
+    
+    return userAccess.map(access => ({
+      action: 'granted' as const,
+      appId: access.appId,
+      appName: 'App', // Would join with app table
+      timestamp: access.grantedAt,
+      details: `Access granted with ${access.accessLevel} permissions`,
+      performedBy: access.grantedBy,
+    }));
   }
 
   // Bulk Operations
   async bulkGrantAccess(
     userIds: string[], 
     appId: string, 
-    accessLevel: UserAppAccess['accessLevel'],
+    accessLevel: 'read' | 'write' | 'admin' | 'owner',
     grantedBy: string
   ): Promise<{ succeeded: string[]; failed: string[] }> {
     const succeeded: string[] = [];
