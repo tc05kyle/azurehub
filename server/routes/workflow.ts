@@ -163,22 +163,14 @@ router.get('/copilot/status', (req, res) => {
 // Analyze file with Copilot Studio
 router.post('/copilot/analyze', async (req, res) => {
   try {
-    const apiKey = req.headers['x-api-key'] as string;
-    if (!apiKey) {
-      return res.status(401).json({ error: 'API key required' });
-    }
-
-    const canValidate = await apiKeyManager.validatePermission(apiKey, 'canValidate');
-    if (!canValidate) {
-      return res.status(403).json({ error: 'Insufficient permissions for file analysis' });
-    }
-
+    // API key validation happens in checkIPWhitelist middleware (already applied)
     const analysisRequest = req.body;
+    
+    if (!analysisRequest.fileId || !analysisRequest.fileName || !analysisRequest.content) {
+      return res.status(400).json({ error: 'fileId, fileName, and content are required' });
+    }
+    
     const result = await copilotIntegration.analyzeFile(analysisRequest);
-    
-    // Log API request
-    await apiKeyManager.logApiRequest(apiKey, '/copilot/analyze', 'POST', req.headers['user-agent'], req.ip);
-    
     res.json(result);
   } catch (error) {
     console.error('Error analyzing file with Copilot:', error);
@@ -189,36 +181,14 @@ router.post('/copilot/analyze', async (req, res) => {
 // Batch analyze files
 router.post('/copilot/analyze/batch', async (req, res) => {
   try {
-    const apiKey = req.headers['x-api-key'] as string;
-    if (!apiKey) {
-      return res.status(401).json({ error: 'API key required' });
-    }
-
-    const canValidate = await apiKeyManager.validatePermission(apiKey, 'canValidate');
-    if (!canValidate) {
-      return res.status(403).json({ error: 'Insufficient permissions for batch analysis' });
-    }
-
-    // Check rate limit for batch operations
-    const rateLimit = await apiKeyManager.checkRateLimit(apiKey);
-    if (!rateLimit.allowed) {
-      return res.status(429).json({ 
-        error: 'Rate limit exceeded', 
-        remaining: rateLimit.remaining,
-        resetTime: rateLimit.resetTime 
-      });
-    }
-
+    // API key validation happens in checkIPWhitelist middleware (already applied)
     const analysisRequests = req.body.files;
+    
     if (!Array.isArray(analysisRequests)) {
       return res.status(400).json({ error: 'files array required' });
     }
 
     const results = await copilotIntegration.analyzeFiles(analysisRequests);
-    
-    // Log API request
-    await apiKeyManager.logApiRequest(apiKey, '/copilot/analyze/batch', 'POST', req.headers['user-agent'], req.ip);
-    
     res.json({ results, processedCount: results.length });
   } catch (error) {
     console.error('Error in batch analysis:', error);

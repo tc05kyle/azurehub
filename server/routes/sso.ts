@@ -18,21 +18,24 @@ router.get('/apps', async (req, res) => {
 });
 
 // Register new app in SSO system
-router.post('/apps', async (req, res) => {
+const registerAppHandler = async (req: any, res: any) => {
   try {
     const appData = req.body;
     
-    if (!appData.name || !appData.domain || !appData.clientId) {
-      return res.status(400).json({ error: 'name, domain, and clientId are required' });
+    if (!appData.name || !appData.domain || !appData.category) {
+      return res.status(400).json({ error: 'name, domain, and category are required' });
     }
 
     const app = await ssoManager.registerApp(appData);
-    res.json({ app, message: 'App registered successfully' });
+    res.status(201).json({ app, message: 'App registered successfully' });
   } catch (error) {
     console.error('Error registering app:', error);
     res.status(500).json({ error: 'Failed to register app' });
   }
-});
+};
+
+router.post('/apps', registerAppHandler);
+router.post('/apps/register', registerAppHandler); // Alias for clarity
 
 // Update app registration
 router.put('/apps/:appId', async (req, res) => {
